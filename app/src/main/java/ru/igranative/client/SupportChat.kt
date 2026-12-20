@@ -78,6 +78,20 @@ internal fun parseSupportHistory(raw: String): SupportHistory {
     return SupportHistory(messages.distinctBy { it.id }, rows.size >= 20)
 }
 
+/** Keep older cached messages and messages received while the latest page was loading.
+ * The latest page's order is authoritative, and delivery status never regresses. */
+internal fun mergeLatestSupportHistory(existing: List<SupportMessage>, latest: List<SupportMessage>,
+                                       previousIds: Set<String>): List<SupportMessage> {
+    val old = existing.associateBy { it.id }
+    val fresh = latest.distinctBy { it.id }.map {
+        it.copy(delivered = it.delivered || old[it.id]?.delivered == true)
+    }
+    val ids = fresh.map { it.id }.toSet()
+    val prefix = existing.filter { it.id !in ids && it.id in previousIds }
+    val tail = existing.filter { it.id !in ids && it.id !in previousIds }
+    return (prefix + fresh + tail).distinctBy { it.id }.takeLast(1000)
+}
+
 /** A foreground, account-scoped connection; all mutable state is accessed on the UI scope. */
 internal class SupportChat(private val session: Session, private val scope: CoroutineScope, context: Context) {
     private val provider = ProviderRepository(context.applicationContext)
@@ -89,6 +103,8 @@ internal class SupportChat(private val session: Session, private val scope: Coro
         .readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).build()
     private var socket: WebSocket? = null
     private var historyCall: Call? = null
+    private var historyJob: Job? = null
+    private var historyRecoveryAvailable = true
     private var connection: String? = null
     private var chatKey: String? = null
     private var authenticatedCid: String? = null
@@ -100,10 +116,14 @@ internal class SupportChat(private val session: Session, private val scope: Coro
     private var active = false
     private val random = SecureRandom()
 
-    fun connect() = startConnection(null)
+    fun connect() {
+        historyRecoveryAvailable = true
+        startConnection(null)
+    }
 
     fun saveName(name: String) {
         if (!state.needsName || state.connecting || !validChatName(name)) return
+        historyRecoveryAvailable = true
         startConnection(name.trim())
     }
 
@@ -111,7 +131,7 @@ internal class SupportChat(private val session: Session, private val scope: Coro
         disconnect()
         active = true
         val attempt = ++generation
-        state = state.copy(connecting = true, connected = false, historyReady = false, error = null, messages = emptyList(), hasMore = false, needsName = nameToSave != null, pushRegistration = null, cabinetKeyStatus = null)
+        state = state.copy(connecting = true, connected = false, historyReady = false, error = null, needsName = nameToSave != null, pushRegistration = null, cabinetKeyStatus = null)
         prepareJob = scope.launch {
             try {
                 val billing = BillingRepository(session)
@@ -260,41 +280,59 @@ internal class SupportChat(private val session: Session, private val scope: Coro
     fun loadHistory(older: Boolean = false) {
         val id = connection ?: return
         val cid = authenticatedCid ?: return
-        if (!state.connected || state.loading) return
+        if (!state.connected || state.loading || state.sending || (older && !state.historyReady)) return
         val cursor = if (older) state.messages.firstOrNull()?.id ?: return else "0"
         val attempt = generation
-        state = state.copy(loading = true, error = null)
+        val previousIds = state.messages.map { it.id }.toSet()
+        state = state.copy(loading = true, error = null,
+            historyReady = if (older) state.historyReady else false)
         val url = root.newBuilder().addPathSegment("loadmsg").addPathSegment(id)
             .addPathSegment(cid).addPathSegment(cursor).addPathSegment("20").build()
-        val call = client.newCall(Request.Builder().url(url).header("Origin", "https://my.g-service.ru").build())
-        historyCall = call
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) = complete(null)
-            override fun onResponse(call: Call, response: Response) {
-                val history = try {
-                    response.use {
-                        val source = it.body?.source()
-                        if (!it.isSuccessful || source == null || source.request(524289L)) null
-                        else parseSupportHistory(source.readUtf8())
-                    }
-                } catch (_: Exception) { null }
-                complete(history)
-            }
-            private fun complete(history: SupportHistory?) {
-                scope.launch {
-                    if (!active || generation != attempt || historyCall !== call) return@launch
-                    historyCall = null
-                    state = state.copy(loading = false)
-                    if (history == null) state = state.copy(error = "Не удалось загрузить историю")
-                    else {
-                        // The server returns previous pages in reverse order; the stock client prepends each row.
-                        merge(if (older) history.messages.reversed() else history.messages, older || !state.historyReady)
-                        state = state.copy(historyReady = true, hasMore = history.hasMore)
-                        acknowledge(history.messages)
-                    }
+        historyJob = scope.launch {
+            // The chat server may not expose the new connection's history immediately after auth.
+            // Retrying reads is safe; messages are never automatically sent again.
+            var result: SupportHistory? = null
+            for (wait in listOf(0L, 700L, 1800L)) {
+                if (wait > 0) delay(wait)
+                if (!active || generation != attempt || !state.connected) return@launch
+                val call = client.newCall(Request.Builder().url(url)
+                    .header("Origin", "https://my.g-service.ru").build())
+                historyCall = call
+                result = withContext(Dispatchers.IO) {
+                    try {
+                        call.execute().use { response ->
+                            val source = response.body?.source()
+                            if (!response.isSuccessful || source == null || source.request(524289L)) null
+                            else parseSupportHistory(source.readUtf8())
+                        }
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
                 }
+                if (!active || generation != attempt || historyCall !== call) return@launch
+                historyCall = null
+                if (result != null) break
             }
-        })
+            if (!active || generation != attempt) return@launch
+            val history = result
+            historyJob = null
+            if (history == null) {
+                state = state.copy(loading = false)
+                if (!older && historyRecoveryAvailable && !state.sending) {
+                    // One fresh authenticated socket per foreground/user connection attempt.
+                    historyRecoveryAvailable = false
+                    startConnection(null)
+                } else {
+                    state = state.copy(error = if (state.messages.isEmpty()) "Не удалось загрузить историю"
+                        else "Не удалось обновить историю. Показаны предыдущие сообщения.")
+                }
+            } else {
+                if (older) merge(history.messages.reversed(), true)
+                else state = state.copy(messages = mergeLatestSupportHistory(
+                    state.messages, history.messages, previousIds))
+                state = state.copy(loading = false, historyReady = true, hasMore = history.hasMore)
+                acknowledge(history.messages)
+            }
+        }
     }
 
     fun send(text: String): Boolean {
@@ -334,6 +372,8 @@ internal class SupportChat(private val session: Session, private val scope: Coro
         sendTimer?.cancel()
         historyCall?.cancel()
         historyCall = null
+        historyJob?.cancel()
+        historyJob = null
         socket?.cancel()
         socket = null
         connection = null
@@ -341,7 +381,7 @@ internal class SupportChat(private val session: Session, private val scope: Coro
         authenticatedCid = null
         val uncertain = pending != null
         pending = null
-        state = state.copy(connecting = false, connected = false, loading = false, sending = false,
+        state = state.copy(connecting = false, connected = false, loading = false, historyReady = false, sending = false,
             sendError = if (uncertain) "Отправка не подтверждена. Проверьте историю при подключении." else state.sendError)
     }
 }

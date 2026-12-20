@@ -44,4 +44,17 @@ class SupportChatTest {
     @Test(expected = IOException::class) fun serverErrorIsNotEmptyHistory() {
         parseSupportHistory("""{"result":1}""")
     }
+    @Test fun reconnectPreservesCacheAndMergesNewMessages() {
+        fun message(id: String, delivered: Boolean = false) =
+            SupportMessage(id, id, true, null, null, delivered)
+        val previous = listOf(message("old"), message("overlap", true), message("live"))
+        val latest = listOf(message("overlap"), message("new"))
+        val merged = mergeLatestSupportHistory(previous, latest, setOf("old", "overlap"))
+        assertEquals(listOf("old", "overlap", "new", "live"), merged.map { it.id })
+        assertTrue(merged[1].delivered)
+    }
+    @Test fun emptyResponseDoesNotEraseCachedMessages() {
+        val cached = SupportMessage("old", "text", true, null, null)
+        assertEquals(listOf(cached), mergeLatestSupportHistory(listOf(cached), emptyList(), setOf("old")))
+    }
 }

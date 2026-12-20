@@ -98,6 +98,15 @@ internal fun SupportScreen(session: Session, onReauth: () -> Unit, onBack: () ->
                         color = if (state.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     if (state.connecting || state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (!state.historyReady && state.messages.isNotEmpty())
+                        Text("Сохранённые в памяти сообщения", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (state.connected && !state.loading && state.error != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { chat.loadHistory() }, enabled = !state.sending) { Text("Повторить") }
+                            TextButton(onClick = chat::connect, enabled = !state.sending) { Text("Переподключиться") }
+                        }
+                    }
                     if (state.needsName) {
                         Text("Укажите имя, которое увидит оператор техподдержки.",
                             style = MaterialTheme.typography.bodyMedium)
@@ -128,7 +137,7 @@ internal fun SupportScreen(session: Session, onReauth: () -> Unit, onBack: () ->
                 } else LazyColumn(state = list, modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                     if (state.hasMore) item(key = "older") {
-                        TextButton(onClick = { chat.loadHistory(older = true) }, enabled = state.connected && !state.loading,
+                        TextButton(onClick = { chat.loadHistory(older = true) }, enabled = state.connected && state.historyReady && !state.loading && !state.sending,
                             modifier = Modifier.fillMaxWidth()) { Text("Загрузить более ранние сообщения") }
                     }
                     items(state.messages, key = { "msg:" + it.id }) { message ->
