@@ -332,7 +332,7 @@ private fun HomeScreen(data: ClientState, onTab: (Tab) -> Unit, onAlerts: () -> 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (data.session != null) ServiceCard(Modifier.weight(1f), Icons.Rounded.SupportAgent, "Техподдержка",
                 data.counters?.messages?.takeIf { it > 0 }?.let { "Новых сообщений: $it" } ?: "Чат с оператором", onSupport)
-            ServiceCard(Modifier.weight(1f), Icons.Rounded.Speed, "Тест скорости", "HOSTKEY и Selectel", onSpeed)
+            ServiceCard(Modifier.weight(1f), Icons.Rounded.Speed, "Тест скорости", "Игра-Сервис", onSpeed)
         }
         }
     }
