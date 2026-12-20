@@ -4,12 +4,6 @@
 
 [Скачать APK — GitHub Releases](https://github.com/EgorFan194/IgraNative/releases/latest)
 
-## Скриншоты
-
-**Нативный тест скорости**
-
-<img src="docs/screenshots/speedtest.webp" alt="Нативный тест скорости Игра-Сервис: загрузка 563,1 Мбит/с, отдача 496,9 Мбит/с" width="420">
-
 ## Возможности
 
 - Несколько сохранённых аккаунтов с переключением, повторным входом и удалением каждого отдельно.
@@ -23,6 +17,74 @@
 - Светлая, тёмная и системная темы; редактор цветов с HEX/RGB, отдельными палитрами и настройками стеклянной панели.
 - Плавающая нижняя навигация с эффектом стекла.
 - Адаптация интерфейса под телефоны и планшеты.
+
+## Скриншоты
+
+Реальные снимки приложения на смартфоне и планшете. Экранные формы личного кабинета показаны в режиме просмотра без входа; тест скорости выполнен на реальном подключении.
+
+### Смартфон
+
+**Главный экран**
+
+<img src="docs/screenshots/phone/home.webp" alt="Главный экран — смартфон" width="420">
+
+**Телевидение IPTV**
+
+<img src="docs/screenshots/phone/tv.webp" alt="Телевидение IPTV — смартфон" width="420">
+
+**Камеры — ручное открытие потока**
+
+<img src="docs/screenshots/phone/cameras.webp" alt="Камеры — ручное открытие потока — смартфон" width="420">
+
+**Статус домофона**
+
+<img src="docs/screenshots/phone/intercom.webp" alt="Статус домофона — смартфон" width="420">
+
+**Профиль и настройки темы**
+
+<img src="docs/screenshots/phone/profile.webp" alt="Профиль и настройки темы — смартфон" width="420">
+
+**Редактор оформления**
+
+<img src="docs/screenshots/phone/appearance.webp" alt="Редактор оформления — смартфон" width="420">
+
+**Управление аккаунтами**
+
+<img src="docs/screenshots/phone/accounts.webp" alt="Управление аккаунтами — смартфон" width="420">
+
+**Нативный тест скорости**
+
+<img src="docs/screenshots/speedtest.webp" alt="Нативный тест скорости — смартфон" width="420">
+
+### Планшет (альбомная ориентация)
+
+**Главный экран**
+
+<img src="docs/screenshots/tablet/home.webp" alt="Главный экран — планшет" width="900">
+
+**Телевидение IPTV**
+
+<img src="docs/screenshots/tablet/tv.webp" alt="Телевидение IPTV — планшет" width="900">
+
+**Камеры — ручное открытие потока**
+
+<img src="docs/screenshots/tablet/cameras.webp" alt="Камеры — ручное открытие потока — планшет" width="900">
+
+**Статус домофона**
+
+<img src="docs/screenshots/tablet/intercom.webp" alt="Статус домофона — планшет" width="900">
+
+**Профиль и настройки темы**
+
+<img src="docs/screenshots/tablet/profile.webp" alt="Профиль и настройки темы — планшет" width="900">
+
+**Редактор оформления**
+
+<img src="docs/screenshots/tablet/appearance.webp" alt="Редактор оформления — планшет" width="900">
+
+**Управление аккаунтами (фрагмент окна)**
+
+<img src="docs/screenshots/tablet/accounts.webp" alt="Управление аккаунтами — планшет (фрагмент окна)" width="790">
 
 ## Совместимость и ограничения
 
