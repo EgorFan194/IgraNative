@@ -6,11 +6,14 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class LibreSpeedTestTest {
     @Test fun publicHttpsTargets() {
-        assertEquals(setOf("spd-rudp.hostkey.ru", "speedtest.selectel.ru"),
+        assertEquals(setOf("speedtest.g-service.ru"),
             LibreTarget.entries.map { it.base.toHttpUrl().host }.toSet())
         for (target in LibreTarget.entries) {
             val url = target.base.toHttpUrl()
             assertTrue(url.isHttps)
+            assertEquals("/backend/", url.encodedPath)
+            assertEquals("/backend/garbage.php", url.newBuilder().addPathSegment(target.download).build().encodedPath)
+            assertEquals("/backend/empty.php", url.newBuilder().addPathSegment(target.empty).build().encodedPath)
             assertNull(url.query)
             assertEquals("", url.username)
             assertEquals("", url.password)

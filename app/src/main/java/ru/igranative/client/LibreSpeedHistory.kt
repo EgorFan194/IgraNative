@@ -12,7 +12,8 @@ internal class LibreSpeedHistory(context: Context) {
         (0 until minOf(array.length(), 30)).mapNotNull { i ->
             val item = array.optJSONObject(i) ?: return@mapNotNull null
             val server = item.optString("server")
-            if (LibreTarget.entries.none { it.name == server }) return@mapNotNull null
+            // Keep historical measurements without making obsolete servers selectable.
+            if (server !in setOf(LibreTarget.PROVIDER.name, "HOSTKEY", "SELECTEL")) return@mapNotNull null
             fun number(key: String) = item.optDouble(key, Double.NaN).takeIf { it.isFinite() && it >= 0 }
             LibreHistoryEntry(item.optLong("time"), server, number("down"), number("up"), number("latency"), number("jitter"))
         }

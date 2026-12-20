@@ -13,10 +13,9 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** These two public LibreSpeed backends were verified over HTTPS. No account data is sent. */
+/** Public provider LibreSpeed backend, verified over HTTPS. No account data is sent. */
 internal enum class LibreTarget(val label: String, val base: String, val download: String, val empty: String) {
-    HOSTKEY("HOSTKEY · Москва", "https://spd-rudp.hostkey.ru/", "garbage", "empty"),
-    SELECTEL("Selectel · Россия", "https://speedtest.selectel.ru/", "garbage.php", "empty.php")
+    PROVIDER("Игра-Сервис · Красноярск", "https://speedtest.g-service.ru/backend/", "garbage.php", "empty.php")
 }
 internal data class LibreSample(val phase: SpeedPhase, val mbps: Double)
 internal data class LibreMeasurement(
@@ -51,20 +50,13 @@ internal class LibreSpeedTest(private val streams: Int, private val highSpeed: B
     private val budget = if (highSpeed) HIGH_PHASE_BYTES else NORMAL_PHASE_BYTES
     private val duration = if (highSpeed) 10000L else 8000L
 
-    suspend fun run(preferred: LibreTarget?, update: (LibreProgress) -> Unit): LibreMeasurement {
-        var measurement = LibreMeasurement(server = preferred)
+    suspend fun run(update: (LibreProgress) -> Unit): LibreMeasurement {
+        val server = LibreTarget.PROVIDER
+        var measurement = LibreMeasurement(server = server)
         var samples = emptyList<LibreSample>()
         fun emit(phase: SpeedPhase, rate: Double = 0.0, progress: Float = 0f) {
             update(LibreProgress(phase, measurement, rate, progress.coerceIn(0f,1f), samples))
         }
-        emit(SpeedPhase.PING)
-        val server = preferred ?: selectFastest()
-        if (server == null) {
-            measurement = measurement.copy(warnings = listOf("Оба сервера недоступны. Выберите сервер вручную или проверьте сеть."))
-            emit(SpeedPhase.FAILED)
-            return measurement
-        }
-        measurement = measurement.copy(server = server)
         emit(SpeedPhase.PING)
         val latency = withTimeoutOrNull(12000L) {
             try { latency(server, 8) }
@@ -99,19 +91,6 @@ internal class LibreSpeedTest(private val streams: Int, private val highSpeed: B
         }
         emit(end, progress = 1f)
         return measurement
-    }
-
-    private suspend fun selectFastest(): LibreTarget? = coroutineScope {
-        LibreTarget.entries.map { target ->
-            async {
-                val result = withTimeoutOrNull(7000L) {
-                    try { latency(target, 3) }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { null }
-                }
-                result?.let { target to it.ping }
-            }
-        }.awaitAll().filterNotNull().minByOrNull { it.second }?.first
     }
 
     private fun url(target: LibreTarget, endpoint: String, chunks: Int? = null): HttpUrl {

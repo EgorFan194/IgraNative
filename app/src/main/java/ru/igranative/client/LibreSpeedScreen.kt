@@ -40,7 +40,6 @@ internal fun SpeedTestScreen(link: String?, onBack: () -> Unit) {
     var showHistory by remember { mutableStateOf(false) }
     var clearHistory by remember { mutableStateOf(false) }
     var legacy by remember { mutableStateOf(false) }
-    var target by remember { mutableStateOf<LibreTarget?>(null) }
     var streams by remember { mutableIntStateOf(8) }
     var highSpeed by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
@@ -80,7 +79,7 @@ internal fun SpeedTestScreen(link: String?, onBack: () -> Unit) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(measured.server?.label ?: target?.label ?: "Автовыбор сервера",
+                    Text(LibreTarget.PROVIDER.label,
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
                         NativeGauge(displayed)
@@ -134,7 +133,7 @@ internal fun SpeedTestScreen(link: String?, onBack: () -> Unit) {
                 state = LibreProgress(); running = true
                 job = scope.launch {
                     try {
-                        val value = LibreSpeedTest(streams, highSpeed).run(target) { state = it }
+                        val value = LibreSpeedTest(streams, highSpeed).run { state = it }
                         historyStore.add(value)
                         history = historyStore.read()
                     } catch (e: CancellationException) {
@@ -146,14 +145,6 @@ internal fun SpeedTestScreen(link: String?, onBack: () -> Unit) {
                     } finally { running = false }
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text(if (state.phase == SpeedPhase.IDLE) "Начать тест" else "Повторить") }
-            Text("Сервер", style = MaterialTheme.typography.titleSmall)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = target == null, enabled = !running, onClick = { target = null; state = LibreProgress() }, label = { Text("Авто") })
-                LibreTarget.entries.forEach { item ->
-                    FilterChip(selected = target == item, enabled = !running, onClick = { target = item; state = LibreProgress() },
-                        label = { Text(item.name) })
-                }
-            }
             Text("Параллельные соединения", style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(4,8,16).forEach { num ->
