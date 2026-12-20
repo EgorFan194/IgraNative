@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -148,7 +149,9 @@ internal fun SupportScreen(session: Session, onReauth: () -> Unit, onBack: () ->
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (!message.own) Text(message.name ?: "Техподдержка", style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary)
-                                    Text(message.text, style = MaterialTheme.typography.bodyLarge)
+                                    SelectionContainer {
+                                        Text(message.text, style = MaterialTheme.typography.bodyLarge)
+                                    }
                                     val metadata = listOfNotNull(message.time?.let(::supportDate),
                                         if (message.own) (if (message.delivered) "Доставлено" else "Отправлено") else null)
                                     if (metadata.isNotEmpty()) Text(metadata.joinToString(" · "), style = MaterialTheme.typography.labelSmall,
